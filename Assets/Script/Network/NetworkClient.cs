@@ -181,7 +181,7 @@ public class NetworkClient : MonoBehaviour
                 StartCoroutine(SendHeartbeatRoutine());
             }
 
-            // 双客户端联机快捷键：H 键远程给另一客户端队友回血，G 键发送联机战况助威
+            // 双客户端联机快捷键：H 键远程给另一客户端队友回血，G 键发送联机战况助威，J 键发送 SOS 求救信号
             if (Input.GetKeyDown(KeyCode.H) && _supportCooldown <= 0f)
             {
                 SendSupportHeal(30);
@@ -189,6 +189,10 @@ public class NetworkClient : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.G))
             {
                 SendCheerBroadcast();
+            }
+            if (Input.GetKeyDown(KeyCode.J))
+            {
+                SendSosBroadcast();
             }
         }
     }
@@ -401,6 +405,26 @@ public class NetworkClient : MonoBehaviour
             type = "cheer",
             value = 0,
             message = $"正在【{sceneName}】奋战（当前 {curScore} 分），大家加油！"
+        };
+        StartCoroutine(PostJsonRoutine("/api/interact", JsonUtility.ToJson(req), null));
+    }
+
+    public void SendSosBroadcast()
+    {
+        if (!IsLoggedIn || IsOfflineMode) return;
+        string sceneName = GetReadableSceneName();
+        int curHp = 200;
+        if (GameManager.Instance != null && GameManager.Instance.playerControl != null)
+        {
+            curHp = Mathf.RoundToInt(Mathf.Max(0f, GameManager.Instance.playerControl.CurrentHp));
+        }
+        var req = new InteractRequestData
+        {
+            sender = CurrentUser,
+            target = "*",
+            type = "sos",
+            value = curHp,
+            message = $"紧急求救！我在【{sceneName}】仅剩 {curHp} HP，请求队友按 [H] 支援回血！"
         };
         StartCoroutine(PostJsonRoutine("/api/interact", JsonUtility.ToJson(req), null));
     }

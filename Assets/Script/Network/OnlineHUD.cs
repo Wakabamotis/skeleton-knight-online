@@ -324,7 +324,7 @@ public class OnlineHUD : MonoBehaviour
     {
         float w = 285f;
         int peerCount = Mathf.Max(1, net.OnlinePeers.Count);
-        float h = 115f + peerCount * 42f;
+        float h = 133f + peerCount * 42f;
         Rect rect = new Rect(Screen.width - w - 12f, 10f, w, h);
         GUI.Box(rect, GUIContent.none, _windowStyle);
 
@@ -359,7 +359,8 @@ public class OnlineHUD : MonoBehaviour
         GUILayout.Space(4f);
         string cdText = net.SupportCooldownRemaining > 0f ? $"({net.SupportCooldownRemaining:F0}s)" : "就绪";
         GUILayout.Label($"<color=#a5f3fc>[H] 远程支援队友+30HP {cdText}</color>", _smallStyle);
-        GUILayout.Label("<color=#cbd5e1>[G] 发送战况广播   [Tab] 数据库排行榜</color>", _smallStyle);
+        GUILayout.Label("<color=#fca5a5>[J] 发送SOS求救</color>   <color=#cbd5e1>[G] 战况广播</color>", _smallStyle);
+        GUILayout.Label("<color=#cbd5e1>[Tab] 查看 SQLite 全服排行榜</color>", _smallStyle);
         GUILayout.EndArea();
     }
 
