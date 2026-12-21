@@ -90,6 +90,19 @@ def init_db():
                 created_at TEXT NOT NULL
             )
         """)
+        # 4. 建立排行榜与历史战绩查询索引，提升多客户端并发读取性能
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_users_leaderboard
+            ON users (best_score DESC, total_kills DESC)
+        """)
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_records_username
+            ON game_records (username, created_at DESC)
+        """)
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_logs_created_at
+            ON interaction_logs (created_at DESC)
+        """)
         conn.commit()
         conn.close()
 
