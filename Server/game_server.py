@@ -6,8 +6,10 @@
 依赖：Python 3 标准库（零第三方依赖，开箱即用），内置浏览器可视化数据库监控面板 http://127.0.0.1:8080/
 """
 
+import csv
 import hashlib
 import html
+import io
 import json
 import os
 import sqlite3
@@ -197,6 +199,8 @@ class GameRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "message": "服务器运行正常", "latest_event_id": latest_id})
         elif path == "/api/leaderboard":
             self._handle_leaderboard()
+        elif path == "/api/export_csv":
+            self._handle_export_csv()
         else:
             self._send_json({"ok": False, "message": "未知接口"}, 404)
 
@@ -413,6 +417,33 @@ class GameRequestHandler(BaseHTTPRequestHandler):
             conn.close()
         self._send_json({"ok": True, "leaders": leaders})
 
+    def _handle_export_csv(self):
+        with db_lock:
+            conn = get_conn()
+            rows = conn.execute("""
+                SELECT id, username, level_reached, score, kills, clear_time, result, created_at
+                FROM game_records
+                ORDER BY id DESC
+            """).fetchall()
+            conn.close()
+
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["记录ID", "玩家账号", "到达关卡", "对局积分", "击杀数", "耗时(秒)", "结算状态", "记录时间"])
+        for r in rows:
+            writer.writerow([
+                r["id"], r["username"], f"第{r['level_reached']}关",
+                r["score"], r["kills"], r["clear_time"], r["result"], r["created_at"]
+            ])
+
+        body = buf.getvalue().encode("utf-8-sig")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", 'attachment; filename="skeleton_game_records.csv"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _handle_admin_page(self):
         peers = get_active_peers()
         with db_lock:
@@ -459,11 +490,19 @@ class GameRequestHandler(BaseHTTPRequestHandler):
   th {{ color: #94a3b8; background: #0f172a; }}
   .badge {{ padding: 2px 8px; border-radius: 99px; font-size: 12px; }}
   .on {{ background: #166534; color: #86efac; }}
+  .topbar {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }}
+  .btn-export {{ background: #0284c7; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; }}
+  .btn-export:hover {{ background: #0369a1; }}
 </style>
 </head>
 <body>
-  <h1>《骷髅小兵打狗头骑士》游戏服务器 &amp; SQLite 数据库监控台</h1>
-  <div class="sub">数据库路径：{html.escape(DB_PATH)} | 每 3 秒自动刷新 | 当前在线客户端数：<b>{len(peers)}</b></div>
+  <div class="topbar">
+    <div>
+      <h1>《骷髅小兵打狗头骑士》游戏服务器 &amp; SQLite 数据库监控台</h1>
+      <div class="sub" style="margin-bottom:0;">数据库路径：{html.escape(DB_PATH)} | 每 3 秒自动刷新 | 当前在线客户端数：<b>{len(peers)}</b></div>
+    </div>
+    <a class="btn-export" href="/api/export_csv">导出战绩报表 (.csv)</a>
+  </div>
 
   <div class="card">
     <h2>1. 实时在线客户端列表（多客户端同步会话）</h2>
