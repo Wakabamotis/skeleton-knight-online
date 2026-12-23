@@ -24,8 +24,8 @@ public class StartPlayer : MonoBehaviour
             return;
         }
 
-        // 未完成网络账号登录前，锁定移动输入，避免在账号框输入 A/D 键时角色误移动触发退游
-        if (NetworkClient.Instance != null && !NetworkClient.Instance.IsLoggedIn)
+        // 仅在开启17周网络模式且尚未登录时锁定移动输入；16周单机模式下直接畅行无阻
+        if (NetworkClient.Instance != null && NetworkClient.Instance.OnlineModeEnabled && !NetworkClient.Instance.IsLoggedIn)
         {
             _animator.SetFloat("speed", 0f);
             return;
@@ -44,10 +44,14 @@ public class StartPlayer : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(new Vector3(h, 0, 0));
         }
 
-        // 边界检测 如果到达左边界则退出游戏
+        // 边界检测 如果到达左边界则退出游戏（兼容编辑器停止播放与打包程序退出）
         if (transform.position.x <= bound.x)
         {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
             Application.Quit();
+#endif
         }
         else if (transform.position.x >= bound.y) // 如果到达右边界则进入下一关
         {
