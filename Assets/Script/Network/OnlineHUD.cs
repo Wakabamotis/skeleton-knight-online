@@ -27,6 +27,7 @@ public class OnlineHUD : MonoBehaviour
     private string _inputPass = "123456";
     private string _authTip = "请先启动 Server/启动服务器.bat，再注册或登录账号";
     private bool _authTipIsError = false;
+    private bool _isAuthPending = false;
 
     private bool _showLeaderboard = false;
     private string _bannerMsg = "";
@@ -81,7 +82,27 @@ public class OnlineHUD : MonoBehaviour
             _bannerTimer -= Time.unscaledDeltaTime;
         }
 
-        if (NetworkClient.Instance != null && NetworkClient.Instance.IsLoggedIn)
+        if (NetworkClient.Instance == null) return;
+
+        // 隐藏应急快捷键 F10：无需重打包即可在【16周纯净单机模式】与【17周网络+数据库模式】之间一键切换
+        if (Input.GetKeyDown(KeyCode.F10))
+        {
+            bool nextMode = !NetworkClient.Instance.OnlineModeEnabled;
+            NetworkClient.Instance.SetOnlineMode(nextMode);
+            _showLeaderboard = false;
+            if (!nextMode)
+            {
+                RestoreCursorState();
+            }
+        }
+
+        // 16周纯净单机模式下完全隐藏所有联网 UI，不干预原版鼠标与按键逻辑
+        if (!NetworkClient.Instance.OnlineModeEnabled)
+        {
+            return;
+        }
+
+        if (NetworkClient.Instance.IsLoggedIn)
         {
             if (Input.GetKeyDown(KeyCode.Tab))
             {
@@ -203,9 +224,10 @@ public class OnlineHUD : MonoBehaviour
 
     private void OnGUI()
     {
-        InitStyles();
         NetworkClient net = NetworkClient.Instance;
-        if (net == null) return;
+        if (net == null || !net.OnlineModeEnabled) return;
+
+        InitStyles();
 
         if (!net.IsLoggedIn)
         {
@@ -265,30 +287,52 @@ public class OnlineHUD : MonoBehaviour
         _inputPass = GUILayout.PasswordField(_inputPass, '*', _inputStyle, GUILayout.Height(26f));
 
         GUILayout.Space(10f);
+        GUI.enabled = !_isAuthPending;
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("登录账号", _btnStyle, GUILayout.Height(34f)))
+        if (GUILayout.Button(_isAuthPending ? "请求处理中..." : "登录账号", _btnStyle, GUILayout.Height(34f)))
         {
-            _authTip = "正在连接服务器验证账号...";
-            _authTipIsError = false;
-            net.Login(_inputUser, _inputPass, (ok, msg) =>
+            if (ValidateAuthInputs(out string err))
             {
-                _authTip = msg;
-                _authTipIsError = !ok;
-                if (ok) RestoreCursorState();
-            });
+                _isAuthPending = true;
+                _authTip = "正在连接服务器验证账号...";
+                _authTipIsError = false;
+                net.Login(_inputUser.Trim(), _inputPass.Trim(), (ok, msg) =>
+                {
+                    _isAuthPending = false;
+                    _authTip = msg;
+                    _authTipIsError = !ok;
+                    if (ok) RestoreCursorState();
+                });
+            }
+            else
+            {
+                _authTip = err;
+                _authTipIsError = true;
+            }
         }
-        if (GUILayout.Button("注册新账号", _btnStyle, GUILayout.Height(34f)))
+        if (GUILayout.Button(_isAuthPending ? "请稍候..." : "注册新账号", _btnStyle, GUILayout.Height(34f)))
         {
-            _authTip = "正在提交注册信息至 SQLite 数据库...";
-            _authTipIsError = false;
-            net.Register(_inputUser, _inputPass, (ok, msg) =>
+            if (ValidateAuthInputs(out string err))
             {
-                _authTip = msg;
-                _authTipIsError = !ok;
-                if (ok) RestoreCursorState();
-            });
+                _isAuthPending = true;
+                _authTip = "正在提交注册信息至 SQLite 数据库...";
+                _authTipIsError = false;
+                net.Register(_inputUser.Trim(), _inputPass.Trim(), (ok, msg) =>
+                {
+                    _isAuthPending = false;
+                    _authTip = msg;
+                    _authTipIsError = !ok;
+                    if (ok) RestoreCursorState();
+                });
+            }
+            else
+            {
+                _authTip = err;
+                _authTipIsError = true;
+            }
         }
         GUILayout.EndHorizontal();
+        GUI.enabled = true;
 
         GUILayout.Space(6f);
         if (GUILayout.Button("离线单机练习模式（无需服务器）", GUI.skin.button, GUILayout.Height(24f)))
@@ -301,6 +345,30 @@ public class OnlineHUD : MonoBehaviour
         string colorHex = _authTipIsError ? "#ff7b7b" : "#7ee787";
         GUILayout.Label($"<color={colorHex}>{_authTip}</color>", _smallStyle);
         GUILayout.EndArea();
+    }
+
+    private bool ValidateAuthInputs(out string errorMessage)
+    {
+        string url = (_inputUrl ?? "").Trim();
+        if (string.IsNullOrEmpty(url) || (!url.StartsWith("http://") && !url.StartsWith("https://")))
+        {
+            errorMessage = "服务器地址格式有误，需以 http:// 开头（例如 http://127.0.0.1:8080）";
+            return false;
+        }
+        string u = (_inputUser ?? "").Trim();
+        if (u.Length < 2)
+        {
+            errorMessage = "玩家账号不能为空，且长度至少为 2 个字符";
+            return false;
+        }
+        string p = (_inputPass ?? "").Trim();
+        if (p.Length < 3)
+        {
+            errorMessage = "登录密码不能为空，且长度至少为 3 个字符";
+            return false;
+        }
+        errorMessage = "";
+        return true;
     }
 
     private void DrawTopScoreBar(NetworkClient net)
