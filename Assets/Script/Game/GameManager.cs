@@ -104,14 +104,16 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            // 过关奖励积分
-            CurrentScore += 150;
+            // 过关基础奖励 + 剩余血量百分比生存奖励（0~100分），使排行榜积分更具区分度
+            int survivalBonus = CalculateSurvivalBonus();
+            CurrentScore += 150 + survivalBonus;
         }
 
         if (_currentLevelIndex >= levelNames.Length)
         {
-            // 通关全部关卡：额外奖励积分并上传最终通关战绩到 SQLite 数据库
-            CurrentScore += 200;
+            // 通关全部关卡：额外奖励 + 速通时间奖励（90秒内通关每秒奖励2分）并上传至 SQLite 数据库
+            int speedBonus = Mathf.Max(0, Mathf.RoundToInt(90f - SessionElapsedTime)) * 2;
+            CurrentScore += 200 + speedBonus;
             int maxLevel = Mathf.Max(1, levelNames.Length - 1);
             if (NetworkClient.Instance != null)
             {
@@ -175,13 +177,14 @@ public class GameManager : MonoBehaviour
         }
         if (overText != null)
         {
+            bool showScore = NetworkClient.Instance != null && NetworkClient.Instance.OnlineModeEnabled;
             if (isWin)
             {
-                overText.text = $"You Win!!!  Score: {CurrentScore}";
+                overText.text = showScore ? $"You Win!!!  Score: {CurrentScore}" : "You Win!!!";
             }
             else
             {
-                overText.text = $"Game Over!!!  Score: {CurrentScore}";
+                overText.text = showScore ? $"Game Over!!!  Score: {CurrentScore}" : "Game Over!!!";
             }
         }
     }
@@ -196,5 +199,13 @@ public class GameManager : MonoBehaviour
         Cursor.visible = true;
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);
         _currentLevelIndex = 0;
+    }
+
+    // 计算过关时的剩余血量百分比生存奖励积分（0~100分）
+    private int CalculateSurvivalBonus()
+    {
+        if (playerControl == null || playerControl.maxHp <= 0f) return 0;
+        float hpRatio = Mathf.Clamp01(playerControl.CurrentHp / playerControl.maxHp);
+        return Mathf.RoundToInt(hpRatio * 100f);
     }
 }
