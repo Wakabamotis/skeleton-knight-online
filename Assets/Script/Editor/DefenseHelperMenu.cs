@@ -74,7 +74,7 @@ public static class DefenseHelperMenu
     [MenuItem("期末答辩工具/2. 打开 SQLite 数据库可视化网页后台", false, 21)]
     public static void OpenAdminWebPage()
     {
-        Application.OpenURL("http://127.0.0.1:8080/admin");
+        Application.OpenURL("http://127.0.0.1:18088/admin");
     }
 
     [MenuItem("期末答辩工具/3. 一键打包 Windows 客户端 (.exe)", false, 40)]
@@ -94,6 +94,9 @@ public static class DefenseHelperMenu
             "Assets/Scenes/Gamescene1.unity",
             "Assets/Scenes/Gamescene2.unity"
         };
+
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+        PlayerSettings.runInBackground = true;
 
         BuildPlayerOptions opts = new BuildPlayerOptions
         {

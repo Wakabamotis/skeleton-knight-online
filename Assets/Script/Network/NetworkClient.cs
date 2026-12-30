@@ -37,10 +37,16 @@ public class PeerClientInfo
 {
     public string username;
     public string scene;
+    public string raw_scene;
     public int hp;
     public int max_hp;
     public int score;
     public int kills;
+    public float px;
+    public float py;
+    public float pz;
+    public float ry;
+    public int anim;
 }
 
 [Serializable]
@@ -60,10 +66,16 @@ public class HeartbeatRequestData
 {
     public string username;
     public string scene;
+    public string raw_scene;
     public float hp;
     public float max_hp;
     public int score;
     public int kills;
+    public float px;
+    public float py;
+    public float pz;
+    public float ry;
+    public int anim;
     public int last_event_id;
 }
 
@@ -141,7 +153,7 @@ public class NetworkClient : MonoBehaviour
 {
     public static NetworkClient Instance { get; private set; }
 
-    public string serverUrl = "http://127.0.0.1:8080";
+    public string serverUrl = "http://127.0.0.1:18088";
     public bool OnlineModeEnabled { get; private set; } = false;
     public bool IsLoggedIn { get; private set; }
     public bool IsOfflineMode { get; private set; }
@@ -157,7 +169,10 @@ public class NetworkClient : MonoBehaviour
 
     private int _lastEventId = 0;
     private float _heartbeatTimer = 0f;
+    private bool _heartbeatInFlight = false;
     private float _supportCooldown = 0f;
+    private StartPlayer _cachedStartPlayer;
+    private string _cachedSceneName = "";
 
     public float SupportCooldownRemaining => Mathf.Max(0f, _supportCooldown);
 
@@ -210,9 +225,9 @@ public class NetworkClient : MonoBehaviour
         if (OnlineModeEnabled && IsLoggedIn && !IsOfflineMode)
         {
             _heartbeatTimer -= Time.unscaledDeltaTime;
-            if (_heartbeatTimer <= 0f)
+            if (_heartbeatTimer <= 0f && !_heartbeatInFlight)
             {
-                _heartbeatTimer = 1.0f;
+                _heartbeatTimer = 0.08f; // ~12.5Hz 同屏实时位置与动画同步
                 StartCoroutine(SendHeartbeatRoutine());
             }
 
@@ -247,7 +262,7 @@ public class NetworkClient : MonoBehaviour
         {
             if (!ok)
             {
-                callback?.Invoke(false, "无法连接服务器，请先双击运行 Server/启动服务器.bat");
+                callback?.Invoke(false, $"无法连接服务器（{json}），请确认已运行 Server/启动服务器.bat");
                 return;
             }
             var resp = JsonUtility.FromJson<AuthResponseData>(json);
@@ -270,7 +285,7 @@ public class NetworkClient : MonoBehaviour
         {
             if (!ok)
             {
-                callback?.Invoke(false, "无法连接服务器，请先双击运行 Server/启动服务器.bat");
+                callback?.Invoke(false, $"无法连接服务器（{json}），请确认已运行 Server/启动服务器.bat");
                 return;
             }
             var resp = JsonUtility.FromJson<AuthResponseData>(json);
@@ -307,6 +322,17 @@ public class NetworkClient : MonoBehaviour
         int curScore = 0;
         int curKills = 0;
 
+        float px = 0f, py = 0f, pz = 0f, ry = 0f;
+        int animState = 0;
+        string rawScene = SceneManager.GetActiveScene().name;
+        if (_cachedSceneName != rawScene)
+        {
+            _cachedSceneName = rawScene;
+            _cachedStartPlayer = FindObjectOfType<StartPlayer>();
+        }
+
+        Transform localTf = null;
+        Animator localAnim = null;
         if (GameManager.Instance != null)
         {
             curScore = GameManager.Instance.CurrentScore;
@@ -315,6 +341,41 @@ public class NetworkClient : MonoBehaviour
             {
                 curHp = Mathf.Max(0f, GameManager.Instance.playerControl.CurrentHp);
                 maxHp = Mathf.Max(1f, GameManager.Instance.playerControl.maxHp);
+                localTf = GameManager.Instance.playerControl.transform;
+                localAnim = GameManager.Instance.playerControl.GetComponent<Animator>();
+            }
+        }
+        if (localTf == null && _cachedStartPlayer != null)
+        {
+            localTf = _cachedStartPlayer.transform;
+            localAnim = _cachedStartPlayer.GetComponent<Animator>();
+        }
+
+        if (localTf != null)
+        {
+            Vector3 p = localTf.position;
+            px = p.x; py = p.y; pz = p.z;
+            ry = localTf.eulerAngles.y;
+        }
+        if (localAnim != null)
+        {
+            AnimatorStateInfo st = localAnim.GetCurrentAnimatorStateInfo(0);
+            if (curHp <= 0f || st.IsName("Die")) animState = 4;
+            else if (st.IsName("Attack01") || st.IsName("Attack02")) animState = 3;
+            else
+            {
+                float spd = localAnim.GetFloat("speed");
+                bool isRun = false;
+                foreach (var param in localAnim.parameters)
+                {
+                    if (param.name == "run" && param.type == AnimatorControllerParameterType.Bool)
+                    {
+                        isRun = localAnim.GetBool("run");
+                        break;
+                    }
+                }
+                if (spd > 0.1f) animState = isRun ? 2 : 1;
+                else animState = 0;
             }
         }
 
@@ -322,15 +383,23 @@ public class NetworkClient : MonoBehaviour
         {
             username = CurrentUser,
             scene = GetReadableSceneName(),
+            raw_scene = rawScene,
             hp = curHp,
             max_hp = maxHp,
             score = curScore,
             kills = curKills,
+            px = px,
+            py = py,
+            pz = pz,
+            ry = ry,
+            anim = animState,
             last_event_id = _lastEventId
         };
 
+        _heartbeatInFlight = true;
         yield return PostJsonRoutine("/api/heartbeat", JsonUtility.ToJson(req), (ok, json) =>
         {
+            _heartbeatInFlight = false;
             IsServerConnected = ok;
             if (!ok || string.IsNullOrEmpty(json)) return;
 

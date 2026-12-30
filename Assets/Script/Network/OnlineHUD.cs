@@ -19,10 +19,14 @@ public class OnlineHUD : MonoBehaviour
         {
             sysObj.AddComponent<NetworkClient>();
         }
+        if (sysObj.GetComponent<RemotePlayerManager>() == null)
+        {
+            sysObj.AddComponent<RemotePlayerManager>();
+        }
         sysObj.AddComponent<OnlineHUD>();
     }
 
-    private string _inputUrl = "http://127.0.0.1:8080";
+    private string _inputUrl = "http://127.0.0.1:18088";
     private string _inputUser = "";
     private string _inputPass = "";
     private string _authTip = "";
@@ -345,7 +349,7 @@ public class OnlineHUD : MonoBehaviour
         string url = (_inputUrl ?? "").Trim();
         if (string.IsNullOrEmpty(url) || (!url.StartsWith("http://") && !url.StartsWith("https://")))
         {
-            errorMessage = "服务器地址格式有误，需以 http:// 开头（例如 http://127.0.0.1:8080）";
+            errorMessage = "服务器地址格式有误，需以 http:// 开头（例如 http://127.0.0.1:18088）";
             return false;
         }
         string u = (_inputUser ?? "").Trim();

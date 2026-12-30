@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 HOST = "0.0.0.0"
-PORT = 8080
+PORT = 18088
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "skeleton_game.db")
 
@@ -149,10 +149,16 @@ def get_active_peers():
             peers.append({
                 "username": info["username"],
                 "scene": info["scene"],
+                "raw_scene": info.get("raw_scene", ""),
                 "hp": info["hp"],
                 "max_hp": info["max_hp"],
                 "score": info["score"],
-                "kills": info["kills"]
+                "kills": info["kills"],
+                "px": info.get("px", 0.0),
+                "py": info.get("py", 0.0),
+                "pz": info.get("pz", 0.0),
+                "ry": info.get("ry", 0.0),
+                "anim": info.get("anim", 0)
             })
     return peers
 
@@ -309,10 +315,16 @@ class GameRequestHandler(BaseHTTPRequestHandler):
             online_clients[username] = {
                 "username": username,
                 "scene": str(data.get("scene", "开始界面")),
+                "raw_scene": str(data.get("raw_scene", "")),
                 "hp": int(float(data.get("hp", 200))),
                 "max_hp": int(float(data.get("max_hp", 200))),
                 "score": int(data.get("score", 0)),
                 "kills": int(data.get("kills", 0)),
+                "px": round(float(data.get("px", 0.0)), 3),
+                "py": round(float(data.get("py", 0.0)), 3),
+                "pz": round(float(data.get("pz", 0.0)), 3),
+                "ry": round(float(data.get("ry", 0.0)), 2),
+                "anim": int(data.get("anim", 0)),
                 "last_seen": time.time()
             }
             new_events = [
