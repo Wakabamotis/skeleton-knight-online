@@ -1,16 +1,58 @@
 #if UNITY_EDITOR
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
-/// 期末答辩辅助菜单：无需熟悉 Unity 复杂操作，顶部菜单一键启动服务器、查看数据库、打包双开客户端 .exe
+/// 期末答辩辅助菜单：支持一键切换【16周纯净单机模式】与【17周网络+数据库模式】，以及一键启动服务端和打包 .exe
 /// </summary>
 public static class DefenseHelperMenu
 {
-    [MenuItem("期末答辩工具/1. 启动 Python 游戏服务器与数据库", false, 1)]
+    private static void WriteModeConfig(bool enableOnline)
+    {
+        string dir = Application.streamingAssetsPath;
+        if (!Directory.Exists(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+        string cfgPath = Path.Combine(dir, "mode_config.json");
+        string json = "{\n    \"enableOnline\": " + (enableOnline ? "true" : "false") + "\n}\n";
+        File.WriteAllText(cfgPath, json, Encoding.UTF8);
+        AssetDatabase.Refresh();
+    }
+
+    [MenuItem("期末答辩工具/模式切换：设为【16周 纯净单机模式】(隐藏登录框与联网面板)", false, 0)]
+    public static void SwitchToWeek16Offline()
+    {
+        WriteModeConfig(false);
+        if (Application.isPlaying && NetworkClient.Instance != null)
+        {
+            NetworkClient.Instance.SetOnlineMode(false);
+        }
+        EditorUtility.DisplayDialog(
+            "已切换为【16周 纯净单机模式】",
+            "当前已完全隐藏登录框、排行榜和联机状态栏，界面与《任务书(5.0)》100% 一致！\n\n提示：游戏运行时也可随时按 F10 键临时切换开关。",
+            "好的");
+    }
+
+    [MenuItem("期末答辩工具/模式切换：设为【17周 网络+数据库模式】(开启登录与双端联机)", false, 1)]
+    public static void SwitchToWeek17Online()
+    {
+        WriteModeConfig(true);
+        if (Application.isPlaying && NetworkClient.Instance != null)
+        {
+            NetworkClient.Instance.SetOnlineMode(true);
+        }
+        EditorUtility.DisplayDialog(
+            "已切换为【17周 网络+数据库模式】",
+            "当前已开启账号注册登录、双客户端血量同步、按 H 远程支援与 SQLite 全服排行榜！\n\n请记得先启动 Python 服务器再登录测试。",
+            "好的");
+    }
+
+    [MenuItem("期末答辩工具/1. 启动 Python 游戏服务器与数据库", false, 20)]
     public static void StartPythonServer()
     {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -29,13 +71,13 @@ public static class DefenseHelperMenu
         Process.Start(psi);
     }
 
-    [MenuItem("期末答辩工具/2. 打开 SQLite 数据库可视化网页后台", false, 2)]
+    [MenuItem("期末答辩工具/2. 打开 SQLite 数据库可视化网页后台", false, 21)]
     public static void OpenAdminWebPage()
     {
         Application.OpenURL("http://127.0.0.1:8080/admin");
     }
 
-    [MenuItem("期末答辩工具/3. 一键打包 Windows 客户端 (.exe 用于双开演示)", false, 20)]
+    [MenuItem("期末答辩工具/3. 一键打包 Windows 客户端 (.exe)", false, 40)]
     public static void BuildWindowsClient()
     {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -67,7 +109,7 @@ public static class DefenseHelperMenu
             EditorUtility.RevealInFinder(exePath);
             EditorUtility.DisplayDialog(
                 "打包成功！",
-                "客户端已成功导出至：\n" + exePath + "\n\n【双开演示方法】：\n1. 先启动服务器\n2. 双击两次该 .exe 打开两个游戏窗口，分别登录 player1 和 player2 即可同屏演示！",
+                "客户端已成功导出至：\n" + exePath + "\n\n提示：\n- 默认按当前所选模式（16周单机 或 17周联网）启动；\n- 即使不重打包，在运行窗口中按键盘 F10 键也能随时一键开启/隐藏网络登录与联机模块！",
                 "太棒了");
         }
         else

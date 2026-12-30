@@ -1,10 +1,17 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
+
+[Serializable]
+public class ModeConfigData
+{
+    public bool enableOnline;
+}
 
 [Serializable]
 public class AuthRequestData
@@ -135,6 +142,7 @@ public class NetworkClient : MonoBehaviour
     public static NetworkClient Instance { get; private set; }
 
     public string serverUrl = "http://127.0.0.1:8080";
+    public bool OnlineModeEnabled { get; private set; } = false;
     public bool IsLoggedIn { get; private set; }
     public bool IsOfflineMode { get; private set; }
     public bool IsServerConnected { get; private set; }
@@ -163,6 +171,33 @@ public class NetworkClient : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
         Application.runInBackground = true;
+        LoadModeConfig();
+    }
+
+    private void LoadModeConfig()
+    {
+        try
+        {
+            string cfgPath = Path.Combine(Application.streamingAssetsPath, "mode_config.json");
+            if (File.Exists(cfgPath))
+            {
+                string json = File.ReadAllText(cfgPath, Encoding.UTF8);
+                ModeConfigData cfg = JsonUtility.FromJson<ModeConfigData>(json);
+                if (cfg != null)
+                {
+                    OnlineModeEnabled = cfg.enableOnline;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            OnlineModeEnabled = false;
+        }
+    }
+
+    public void SetOnlineMode(bool enabled)
+    {
+        OnlineModeEnabled = enabled;
     }
 
     private void Update()
@@ -172,7 +207,7 @@ public class NetworkClient : MonoBehaviour
             _supportCooldown -= Time.unscaledDeltaTime;
         }
 
-        if (IsLoggedIn && !IsOfflineMode)
+        if (OnlineModeEnabled && IsLoggedIn && !IsOfflineMode)
         {
             _heartbeatTimer -= Time.unscaledDeltaTime;
             if (_heartbeatTimer <= 0f)
@@ -338,7 +373,7 @@ public class NetworkClient : MonoBehaviour
 
     public void UploadProgressAndScore(int levelReached, int score, int sessionKills, int deltaKills, float elapsedSeconds, string result, bool saveHistory)
     {
-        if (!IsLoggedIn || IsOfflineMode) return;
+        if (!OnlineModeEnabled || !IsLoggedIn || IsOfflineMode) return;
 
         var req = new SaveRecordRequestData
         {

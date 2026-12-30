@@ -23,9 +23,10 @@ public class OnlineHUD : MonoBehaviour
     }
 
     private string _inputUrl = "http://127.0.0.1:8080";
-    private string _inputUser = "player1";
-    private string _inputPass = "123456";
-    private string _authTip = "请先启动 Server/启动服务器.bat，再注册或登录账号";
+    private string _inputUser = "";
+    private string _inputPass = "";
+    private string _authTip = "";
+    private string _layoutAuthTip = "";
     private bool _authTipIsError = false;
     private bool _isAuthPending = false;
 
@@ -251,42 +252,31 @@ public class OnlineHUD : MonoBehaviour
 
     private void DrawAuthWindow(NetworkClient net)
     {
-        float w = 430f;
-        float h = 345f;
+        if (Event.current.type == EventType.Layout)
+        {
+            _layoutAuthTip = _authTip;
+        }
+        bool hasTip = !string.IsNullOrEmpty(_layoutAuthTip);
+        float w = 420f;
+        float h = hasTip ? 316f : 270f;
         Rect rect = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
         GUI.Box(rect, GUIContent.none, _windowStyle);
 
-        GUILayout.BeginArea(new Rect(rect.x + 18f, rect.y + 14f, rect.width - 36f, rect.height - 28f));
-        GUILayout.Label("《骷髅小兵打狗头骑士》网络版 · 登录中心", _titleStyle);
-        GUILayout.Space(8f);
+        GUILayout.BeginArea(new Rect(rect.x + 20f, rect.y + 16f, rect.width - 40f, rect.height - 24f));
 
-        GUILayout.Label("服务器地址 (Python + SQLite 服务端)：", _smallStyle);
+        GUILayout.Label("服务器地址：", _smallStyle);
         _inputUrl = GUILayout.TextField(_inputUrl, _inputStyle, GUILayout.Height(26f));
         net.serverUrl = _inputUrl;
 
-        GUILayout.Space(6f);
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("快捷切换测试号：", _smallStyle, GUILayout.Width(105f));
-        if (GUILayout.Button("填入 客户端1 (player1)", _btnStyle, GUILayout.Height(24f)))
-        {
-            _inputUser = "player1";
-            _inputPass = "123456";
-        }
-        if (GUILayout.Button("填入 客户端2 (player2)", _btnStyle, GUILayout.Height(24f)))
-        {
-            _inputUser = "player2";
-            _inputPass = "123456";
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6f);
-        GUILayout.Label("玩家账号：", _smallStyle);
+        GUILayout.Space(8f);
+        GUILayout.Label("玩家账号（至少 2 位字符）：", _smallStyle);
         _inputUser = GUILayout.TextField(_inputUser, _inputStyle, GUILayout.Height(26f));
 
-        GUILayout.Label("登录密码：", _smallStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label("登录密码（至少 3 位字符）：", _smallStyle);
         _inputPass = GUILayout.PasswordField(_inputPass, '*', _inputStyle, GUILayout.Height(26f));
 
-        GUILayout.Space(10f);
+        GUILayout.Space(12f);
         GUI.enabled = !_isAuthPending;
         GUILayout.BeginHorizontal();
         if (GUILayout.Button(_isAuthPending ? "请求处理中..." : "登录账号", _btnStyle, GUILayout.Height(34f)))
@@ -315,7 +305,7 @@ public class OnlineHUD : MonoBehaviour
             if (ValidateAuthInputs(out string err))
             {
                 _isAuthPending = true;
-                _authTip = "正在提交注册信息至 SQLite 数据库...";
+                _authTip = "正在提交注册请求...";
                 _authTipIsError = false;
                 net.Register(_inputUser.Trim(), _inputPass.Trim(), (ok, msg) =>
                 {
@@ -341,9 +331,12 @@ public class OnlineHUD : MonoBehaviour
             RestoreCursorState();
         }
 
-        GUILayout.Space(6f);
-        string colorHex = _authTipIsError ? "#ff7b7b" : "#7ee787";
-        GUILayout.Label($"<color={colorHex}>{_authTip}</color>", _smallStyle);
+        if (hasTip)
+        {
+            GUILayout.Space(6f);
+            string colorHex = _authTipIsError ? "#ff7b7b" : "#7ee787";
+            GUILayout.Label($"<color={colorHex}>{_layoutAuthTip}</color>", _smallStyle);
+        }
         GUILayout.EndArea();
     }
 

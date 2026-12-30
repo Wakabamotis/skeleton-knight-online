@@ -43,8 +43,8 @@ public class PlayerControl : MonoBehaviour
         _animator = GetComponent<Animator>();
         GameManager.Instance.NowSceneInit();
         
-        // 锁定鼠标（若已登录）
-        if (NetworkClient.Instance == null || NetworkClient.Instance.IsLoggedIn)
+        // 锁定鼠标（16周单机模式或已登录时）
+        if (NetworkClient.Instance == null || !NetworkClient.Instance.OnlineModeEnabled || NetworkClient.Instance.IsLoggedIn)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -58,7 +58,7 @@ public class PlayerControl : MonoBehaviour
             return;
         }
 
-        if (NetworkClient.Instance != null && !NetworkClient.Instance.IsLoggedIn)
+        if (NetworkClient.Instance != null && NetworkClient.Instance.OnlineModeEnabled && !NetworkClient.Instance.IsLoggedIn)
         {
             return;
         }
